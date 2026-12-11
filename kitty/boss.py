@@ -2258,9 +2258,6 @@ class Boss:
         return window
 
     def on_drop_move(self, os_window_id: int, x: int, y: int, from_self: bool, is_leave: bool) -> None:
-        if not from_self:
-            from .adopt import debug
-            debug(f'drag {"leaves" if is_leave else "over"} OS window {os_window_id} at {x},{y}')
         if is_leave and from_self and self.awaiting_window_drop:
             # The drop that was awaited is not going to be delivered
             self.awaiting_window_drop = False
