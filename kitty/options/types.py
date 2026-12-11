@@ -483,6 +483,7 @@ option_names = (
     'tab_bar_min_tabs',
     'tab_bar_show_new_tab_button',
     'tab_bar_style',
+    'tab_corner_radius',
     'tab_fade',
     'tab_powerline_style',
     'tab_separator',
@@ -703,6 +704,7 @@ class Options:
     tab_bar_min_tabs: int = 2
     tab_bar_show_new_tab_button: bool = False
     tab_bar_style: choices_for_tab_bar_style = 'fade'
+    tab_corner_radius: float = 2.0
     tab_fade: tuple[float, ...] = (0.25, 0.5, 0.75, 1.0)
     tab_powerline_style: choices_for_tab_powerline_style = 'angled'
     tab_separator: str = ' ┇'
