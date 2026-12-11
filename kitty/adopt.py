@@ -48,8 +48,12 @@ pulls: list[tuple[subprocess.Popen[bytes], int, int]] = []
 
 
 def debug(msg: str) -> None:
-    if os.environ.get('KITTY_TJ_ADOPT_DEBUG'):
-        log_error(f'kitty-tj adopt: {msg}')
+    # KITTY_TJ_ADOPT_DEBUG=<file> appends the steps of each move there (a kitty started by Launch Services logs to the
+    # system log, not to its stderr).
+    if path := os.environ.get('KITTY_TJ_ADOPT_DEBUG'):
+        import time
+        with suppress(OSError), open(path, 'a') as f:
+            f.write(f'{time.strftime("%H:%M:%S")} {msg}\n')
 
 
 def take_pending() -> dict[str, Any] | None:
@@ -305,7 +309,7 @@ def pull_tab(sender_pid: int, tab_id: int, os_window_id: int) -> None:
             f' allow_remote_control socket-only and listen_on unix:/tmp/kitty-{{kitty_pid}} in its kitty.conf.')
         return
     kitten = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'adopt_send.py')
-    env = {k: v for k, v in os.environ.items() if not k.startswith('KITTY_') or k == 'KITTY_TJ_ADOPT_DEBUG'}
+    env = {k: v for k, v in os.environ.items() if not k.startswith('KITTY_')}
     cmd = [kitten_exe(), '@', '--to', f'unix:{sock}', 'kitten', '--match', 'all', kitten, str(tab_id), socket_path]
     debug(f'pulling tab {tab_id} from {sender_pid}: {cmd}')
     proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env)

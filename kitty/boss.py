@@ -2258,6 +2258,9 @@ class Boss:
         return window
 
     def on_drop_move(self, os_window_id: int, x: int, y: int, from_self: bool, is_leave: bool) -> None:
+        if not from_self:
+            from .adopt import debug
+            debug(f'drag {"leaves" if is_leave else "over"} OS window {os_window_id} at {x},{y}')
         if is_leave and from_self and self.awaiting_window_drop:
             # The drop that was awaited is not going to be delivered
             self.awaiting_window_drop = False
@@ -2312,7 +2315,9 @@ class Boss:
             set_window_being_dragged()
             self._reset_drop_previews()
             return
-        from .adopt import foreign_tab_in_drop, pull_tab
+        from .adopt import debug, foreign_tab_in_drop, pull_tab
+
+        debug(f'drop on OS window {os_window_id} at {x},{y}: {sorted(drop)}')
 
         if (foreign := foreign_tab_in_drop(drop)) is not None:
             # kitty-tj: a tab dragged out of another kitty is moved here, with its running programs (kitty/adopt.py)
