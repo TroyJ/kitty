@@ -35,6 +35,7 @@ choices_for_progress_bar = typing.Literal['left', 'right', 'top', 'bottom', 'hid
 choices_for_scrollbar = typing.Literal['scrolled', 'always', 'never', 'hovered', 'scrolled-and-hovered', 'scrolled-or-hovered']
 choices_for_strip_trailing_spaces = typing.Literal['always', 'never', 'smart']
 choices_for_tab_bar_align = typing.Literal['start', 'center', 'end', 'left', 'right']
+choices_for_tab_bar_lines_align = typing.Literal['top', 'center', 'bottom']
 choices_for_tab_bar_style = typing.Literal['fade', 'hidden', 'powerline', 'separator', 'slant', 'custom']
 choices_for_tab_powerline_style = typing.Literal['angled', 'round', 'slanted']
 choices_for_tab_switch_strategy = typing.Literal['last', 'left', 'previous', 'right']
@@ -475,6 +476,7 @@ option_names = (
     'tab_bar_edge',
     'tab_bar_filter',
     'tab_bar_lines',
+    'tab_bar_lines_align',
     'tab_bar_margin_color',
     'tab_bar_margin_height',
     'tab_bar_margin_width',
@@ -694,6 +696,7 @@ class Options:
     tab_bar_edge: int = 8
     tab_bar_filter: str = ''
     tab_bar_lines: int = 1
+    tab_bar_lines_align: choices_for_tab_bar_lines_align = 'center'
     tab_bar_margin_color: kitty.fast_data_types.Color | None = None
     tab_bar_margin_height: TabBarMarginHeight = TabBarMarginHeight(outer=0, inner=0)
     tab_bar_margin_width: float = 0

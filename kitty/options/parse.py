@@ -1409,6 +1409,14 @@ class Parser:
     def tab_bar_lines(self, val: str, ans: dict[str, typing.Any]) -> None:
         ans['tab_bar_lines'] = positive_int(val)
 
+    def tab_bar_lines_align(self, val: str, ans: dict[str, typing.Any]) -> None:
+        val = val.lower()
+        if val not in self.choices_for_tab_bar_lines_align:
+            raise ValueError(f"The value {val} is not a valid choice for tab_bar_lines_align")
+        ans["tab_bar_lines_align"] = val
+
+    choices_for_tab_bar_lines_align = frozenset(('top', 'center', 'bottom'))
+
     def tab_bar_margin_color(self, val: str, ans: dict[str, typing.Any]) -> None:
         ans['tab_bar_margin_color'] = to_color_or_none(val)
 
