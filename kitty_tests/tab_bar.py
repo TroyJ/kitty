@@ -7,7 +7,20 @@ from unittest.mock import Mock, patch
 
 from kitty.fast_data_types import GLFW_MOUSE_BUTTON_LEFT, GLFW_PRESS, GLFW_RELEASE, LEFT_EDGE, Color, Region, Screen
 from kitty.options.utils import copy_on_select, tab_title_wrap
-from kitty.tab_bar import CellRange, DrawData, ExtraData, TabBar, TabBarData, TabExtent, WindowDropTarget, as_rgb, powerline_symbols, truncate_line, wrap_title
+from kitty.tab_bar import (
+    CellRange,
+    DrawData,
+    ExtraData,
+    TabBar,
+    TabBarData,
+    TabExtent,
+    WindowDropTarget,
+    as_rgb,
+    fit_title_to_rows,
+    powerline_symbols,
+    truncate_line,
+    wrap_title,
+)
 from kitty.tabs import MouseEvents, TabManager
 from kitty.utils import color_as_int
 
@@ -846,3 +859,114 @@ class TestTabBar(BaseTest):
             with patch('kitty.tab_bar.caching_titles', nullcontext):
                 self.ae(self.horizontal_tab_bar_line(titles, 60, tab_bar_style='separator', tab_title_template=template), cached, template)
             self.assertGreater(ev.call_count, len(titles), template)
+
+    def multi_line_tab_bar(self, titles: list[str], columns: int, num_lines: int, draw_tab: object = None, **opts: object) -> TabBar:
+        self.set_options({'tab_title_template': '{title}', 'tab_bar_lines': num_lines, **opts})
+        central = region(0, 0, columns * 10, 180)
+        tab_bar = region(0, 180, columns * 10, 180 + num_lines * 20)
+        geometries: list[tuple[int, int, int, int]] = []
+        with (
+            patch('kitty.tab_bar.cell_size_for_window', return_value=(10, 20)),
+            patch('kitty.tab_bar.viewport_for_window', return_value=(central, tab_bar, columns * 10, 180 + num_lines * 20, 10, 20)),
+            patch('kitty.tab_bar.set_tab_bar_render_data', side_effect=lambda *args: geometries.append(args[2:6])),
+            patch('kitty.tab_bar.update_tab_bar_edge_colors', return_value=None),
+            patch('kitty.tab_bar.get_boss', return_value=DummyBoss()),
+            patch('kitty.tab_bar.load_custom_draw_tab', return_value=draw_tab),
+        ):
+            tb = TabBar(1)
+            tb.layout()
+            tb.update(tuple(TabBarData(title=t, tab_id=i + 1, is_active=i == 0) for i, t in enumerate(titles)))
+        self.ae(geometries[-1], (0, 180, columns * 10, 180 + num_lines * 20))
+        return tb
+
+    def test_fit_title_to_rows(self) -> None:
+        f = fit_title_to_rows
+        self.ae(f('a', 1), ['a'])
+        self.ae(f('a\nb\nc', 1), ['a · b · c'])
+        self.ae(f('a', 2), ['', 'a'])
+        self.ae(f('a\nb', 2), ['a', 'b'])
+        self.ae(f('a\nb\nc', 2), ['a · b', 'c'])
+        self.ae(f('a\nb\nc\nd\ne', 2), ['a · b · c · d', 'e'])
+        self.ae(f('a', 3), ['', '', 'a'])
+        self.ae(f('a\nb', 3), ['', 'a', 'b'])
+        self.ae(f('a\nb\nc', 3), ['a', 'b', 'c'])
+        self.ae(f('a\nb\nc\nd\ne', 3), ['a · b · c', 'd', 'e'])
+        self.ae(f('', 2), ['', ''])
+
+    def test_one_line_tab_bar_joins_title_lines(self) -> None:
+        for style in ('fade', 'separator', 'powerline', 'slant'):
+            text = self.horizontal_tab_bar_line(['a\nb\nc', 'x'], 60, tab_bar_style=style)
+            self.assertIn('a · b · c', text, style)
+
+    def test_multi_line_tab_bar(self) -> None:
+        titles = ['zero', 'one\ntwo', 'a\nb\nc', 'w\nx\ny\nz\nlast']
+        for style in ('fade', 'separator', 'powerline', 'slant'):
+            for num_lines in (2, 3):
+                for columns in (100, 30):
+                    tb = self.multi_line_tab_bar(titles, columns, num_lines, tab_bar_style=style)
+                    s = tb.screen
+                    self.ae(s.lines, num_lines)
+                    rows = [str(s.line(y)) for y in range(num_lines)]
+                    msg = style, num_lines, columns, rows
+                    self.ae(len(tb.tab_extents), len(titles), msg)
+                    for te in tb.tab_extents:
+                        self.ae(te.y, CellRange(0, num_lines - 1), msg)
+                    if columns == 100:
+                        # the lines of each title, aligned to the bottom
+                        expected = [fit_title_to_rows(t, num_lines) for t in titles]
+                        for y, row in enumerate(rows):
+                            for title_rows in expected:
+                                self.assertIn(title_rows[y], row, msg)
+                        self.assertNotIn('…', ''.join(rows), msg)
+                    # a click on any line of a tab selects it
+                    for te in tb.tab_extents:
+                        x = (te.x.start + te.x.end) * 5
+                        for y in range(num_lines):
+                            self.ae(tb.tab_id_at(x, 180 + y * 20 + 10), te.tab_id, msg)
+                    self.ae(tb.tab_id_at(5, 170), 0)
+
+    def test_multi_line_tab_bar_lines_end_together(self) -> None:
+        # every line of a tab is drawn to the same width, so the tab is a
+        # rectangle, also when it has to be cut to fit
+        seen: list[tuple[int, int, int, int]] = []
+
+        def draw_tab(
+            draw_data: DrawData, screen: Screen, tab: TabBarData, before: int, max_tab_length: int, index: int, is_last: bool, extra_data: ExtraData
+        ) -> int:
+            from kitty.tab_bar import draw_title
+            screen.draw('[')
+            draw_title(draw_data, screen, tab, index, max_tab_length)
+            screen.draw(']')
+            end: int = screen.cursor.x
+            seen.append((tab.tab_id, draw_data.tab_bar_row, draw_data.tab_bar_lines, end))
+            if not is_last:
+                screen.draw(' ')
+            return end
+
+        titles = ['short\na much longer line', 'x\ny\nz', 'one line only here']
+        for columns in (80, 40, 24):
+            for num_lines in (2, 3):
+                seen.clear()
+                tb = self.multi_line_tab_bar(titles, columns, num_lines, draw_tab=draw_tab, tab_bar_style='custom')
+                rows = [str(tb.screen.line(y)) for y in range(num_lines)]
+                msg = columns, num_lines, rows
+                for te in tb.tab_extents:
+                    ends = {e for tab_id, row, n, e in seen[-3 * num_lines:] if tab_id == te.tab_id}
+                    self.ae(ends, {te.x.end}, msg)
+                    for row in rows:
+                        self.ae(row[te.x.start], '[', msg)
+                        self.ae(row[te.x.end - 1], ']', msg)
+                self.ae({(row, n) for tab_id, row, n, e in seen}, {(r, num_lines) for r in range(num_lines)}, msg)
+                if columns == 80:
+                    self.assertNotIn('…', ''.join(rows), msg)
+                elif columns == 40:
+                    # only the lines too wide for the tab are cut
+                    self.assertIn('[short', rows[-2], msg)
+                    self.assertIn('…', rows[-1], msg)
+
+    def test_multi_line_tab_bar_vertical_ignored(self) -> None:
+        self.set_options({'tab_bar_edge': LEFT_EDGE, 'tab_bar_lines': 3})
+        with patch('kitty.tab_bar.cell_size_for_window', return_value=(10, 20)):
+            tb = TabBar(1)
+        self.ae(tb.tab_bar_lines, 1)
+        self.ae(tb.draw_data.tab_bar_lines, 1)
