@@ -508,14 +508,17 @@ def truncate_line(line: str, width: int) -> str:
 
 
 def fit_title_to_rows(title: str, num_rows: int) -> list[str]:
-    '''Split title at its newlines into exactly num_rows lines, aligned to the
-    bottom. When there are too many lines, the top line holds all the ones that
+    '''Split title at its newlines into exactly num_rows lines, centred
+    vertically; when the blank lines cannot be split evenly, the extra one goes
+    above. When there are too many lines, the top line holds all the ones that
     do not fit, joined with a middle dot.'''
     lines = title.split('\n')
     if len(lines) > num_rows:
         k = len(lines) - num_rows + 1
         lines[:k] = [' · '.join(lines[:k])]
-    return [''] * (num_rows - len(lines)) + lines
+    blank = num_rows - len(lines)
+    above = (blank + 1) // 2
+    return [''] * above + lines + [''] * (blank - above)
 
 
 def title_line_width(line: str) -> int:

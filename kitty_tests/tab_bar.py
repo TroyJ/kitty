@@ -887,8 +887,10 @@ class TestTabBar(BaseTest):
         self.ae(f('a\nb', 2), ['a', 'b'])
         self.ae(f('a\nb\nc', 2), ['a · b', 'c'])
         self.ae(f('a\nb\nc\nd\ne', 2), ['a · b · c · d', 'e'])
-        self.ae(f('a', 3), ['', '', 'a'])
+        self.ae(f('a', 3), ['', 'a', ''])
         self.ae(f('a\nb', 3), ['', 'a', 'b'])
+        self.ae(f('a', 4), ['', '', 'a', ''])
+        self.ae(f('a\nb', 4), ['', 'a', 'b', ''])
         self.ae(f('a\nb\nc', 3), ['a', 'b', 'c'])
         self.ae(f('a\nb\nc\nd\ne', 3), ['a · b · c', 'd', 'e'])
         self.ae(f('', 2), ['', ''])
@@ -912,7 +914,7 @@ class TestTabBar(BaseTest):
                     for te in tb.tab_extents:
                         self.ae(te.y, CellRange(0, num_lines - 1), msg)
                     if columns == 100:
-                        # the lines of each title, aligned to the bottom
+                        # the lines of each title, centred vertically
                         expected = [fit_title_to_rows(t, num_lines) for t in titles]
                         for y, row in enumerate(rows):
                             for title_rows in expected:
