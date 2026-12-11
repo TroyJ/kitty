@@ -15,7 +15,6 @@ import os
 import queue
 import signal
 import socket
-import threading
 from contextlib import suppress
 from typing import Any
 
@@ -31,16 +30,20 @@ def take_pending() -> dict[str, Any] | None:
     return ans
 
 
-def _serve(path: str) -> None:
-    with suppress(FileNotFoundError):
-        os.unlink(path)
-    srv = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
-    srv.bind(path)
-    os.chmod(path, 0o600)
-    srv.listen(4)
+listener: socket.socket | None = None
+
+
+def _accept() -> None:
+    # Python threads do not run while kitty's main loop holds the GIL (seen: a listener thread never accepted), so the
+    # listening socket is non-blocking and polled from a timer on the main thread.
+    assert listener is not None
     while True:
-        conn, _ = srv.accept()
         try:
+            conn, _ = listener.accept()
+        except BlockingIOError:
+            return
+        try:
+            conn.settimeout(2)
             msg, fds, _flags, _addr = socket.recv_fds(conn, 65536, 4)
             if not fds:
                 conn.sendall(b'{"ok": false, "error": "no fd"}\n')
@@ -67,6 +70,7 @@ def _process(timer_id: int | None = None) -> None:
 
 
     boss = get_boss()
+    _accept()
     if not incoming.empty():
         log_error('kitty-tj adopt: processing')
     while True:
@@ -113,6 +117,13 @@ def start_if_requested() -> None:
         return
     from .fast_data_types import add_timer
 
-    threading.Thread(target=_serve, args=(path,), daemon=True, name='kitty-tj-adopt').start()
+    global listener
+    with suppress(FileNotFoundError):
+        os.unlink(path)
+    listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    listener.bind(path)
+    os.chmod(path, 0o600)
+    listener.listen(4)
+    listener.setblocking(False)
     add_timer(_process, 0.1, True)
     log_error(f'kitty-tj adopt: listening on {path}')
