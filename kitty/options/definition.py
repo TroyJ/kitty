@@ -2437,6 +2437,28 @@ this is greater than one.
 )
 
 opt(
+    'tab_bar_lines',
+    '1',
+    option_type='positive_int',
+    ctype='uint',
+    long_text="""
+The height of the tab bar in lines, for horizontal tab bars only (see
+:opt:`tab_bar_edge`); vertical tab bars ignore it. The tab bar is always
+exactly this many lines tall, whatever the tab titles contain. Each newline in a
+tab title starts a new line of the tab, the lines aligned to the bottom of the
+tab bar. When a title has more lines than the tab bar, the top line of the tab
+holds all the lines that do not fit, joined with :code:`·`. Every tab spans
+all the lines of the tab bar, and its width is that of its widest line. With
+the default of :code:`1` the lines of a title are joined with :code:`·`. A
+custom :file:`tab_bar.py` can find the line it is drawing in
+:code:`draw_data.tab_bar_row` (counted from zero) and the number of lines in
+:code:`draw_data.tab_bar_lines`. For example::
+
+    tab_bar_lines 2
+""",
+)
+
+opt(
     'tab_title_wrap',
     'no',
     option_type='tab_title_wrap',

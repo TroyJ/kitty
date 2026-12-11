@@ -126,6 +126,7 @@ typedef struct Options {
     float inactive_text_alpha;
     Edge tab_bar_edge;
     int tab_title_max_length;
+    unsigned int tab_bar_lines;
     DisableLigature disable_ligatures;
     bool force_ltr;
     bool resize_in_steps;

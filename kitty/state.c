@@ -827,20 +827,21 @@ os_window_regions(const OSWindow *os_window, Region *central, Region *tab_bar) {
     if (!OPT(tab_bar_hidden) && os_window->num_tabs && !os_window->has_too_few_tabs) {
         long margin_outer = pt_to_px_for_os_window(OPT(tab_bar_margin_height.outer), os_window);
         long margin_inner = pt_to_px_for_os_window(OPT(tab_bar_margin_height.inner), os_window);
+        unsigned tab_bar_cells_height = MAX(1u, OPT(tab_bar_lines)) * os_window->fonts_data->fcm.cell_height;
         central->left = 0;
         central->right = os_window->viewport_width;
         central->top = 0;
         central->bottom = os_window->viewport_height;
         switch (OPT(tab_bar_edge)) {
             case TOP_EDGE: {
-                unsigned tab_bar_height = os_window->fonts_data->fcm.cell_height + margin_inner + margin_outer;
+                unsigned tab_bar_height = tab_bar_cells_height + margin_inner + margin_outer;
                 central->top = tab_bar_height;
                 central->bottom = os_window->viewport_height;
                 central->top = MIN(central->top, central->bottom);
                 tab_bar->top = margin_outer;
                 tab_bar->left = central->left;
                 tab_bar->right = central->right;
-                tab_bar->bottom = tab_bar->top + os_window->fonts_data->fcm.cell_height;
+                tab_bar->bottom = tab_bar->top + tab_bar_cells_height;
                 break;
             }
             case LEFT_EDGE: {
@@ -872,14 +873,14 @@ os_window_regions(const OSWindow *os_window, Region *central, Region *tab_bar) {
                 break;
             }
             default: {
-                unsigned tab_bar_height = os_window->fonts_data->fcm.cell_height + margin_inner + margin_outer;
+                unsigned tab_bar_height = tab_bar_cells_height + margin_inner + margin_outer;
                 central->top = 0;
                 long bottom = os_window->viewport_height - tab_bar_height;
                 central->bottom = MAX(0, bottom);
                 tab_bar->top = central->bottom + margin_inner;
                 tab_bar->left = central->left;
                 tab_bar->right = central->right;
-                tab_bar->bottom = tab_bar->top + os_window->fonts_data->fcm.cell_height;
+                tab_bar->bottom = tab_bar->top + tab_bar_cells_height;
                 break;
             }
         }
