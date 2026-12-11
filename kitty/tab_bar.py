@@ -88,6 +88,13 @@ class DrawData(NamedTuple):
     max_tab_title_lines: int
     wrap_width: int
     os_window_id: int
+    # The number of lines of a horizontal tab bar and the one being drawn, counted
+    # from zero. A tab is drawn once for each of its lines.
+    tab_bar_lines: int = 1
+    tab_bar_row: int = 0
+    # The cells every line of a title in a tab bar of more than one line is
+    # cut or padded to, zero meaning the width of its widest line
+    title_width: int = 0
 
     def tab_fg(self, tab: TabBarData) -> int:
         if tab.is_active:
@@ -500,8 +507,47 @@ def truncate_line(line: str, width: int) -> str:
     return out + '…'
 
 
+def fit_title_to_rows(title: str, num_rows: int) -> list[str]:
+    '''Split title at its newlines into exactly num_rows lines, aligned to the
+    bottom. When there are too many lines, the top line holds all the ones that
+    do not fit, joined with a middle dot.'''
+    lines = title.split('\n')
+    if len(lines) > num_rows:
+        k = len(lines) - num_rows + 1
+        lines[:k] = [' · '.join(lines[:k])]
+    return [''] * (num_rows - len(lines)) + lines
+
+
+def title_line_width(line: str) -> int:
+    return sum(max(0, wcswidth(x)) for x in sgr_sanitizer_pat(for_splitting=True).split(line) if x and not x.startswith('\x1b'))
+
+
+def fit_title_line(line: str, width: int) -> str:
+    return line if title_line_width(line) <= width else truncate_line(line, width)
+
+
+def draw_title_row(draw_data: DrawData, screen: Screen, title: str) -> None:
+    '''Draw the line of title for the row being drawn in a tab bar of more than
+    one line, cut or padded to the same width as the tab's other lines, so that
+    every line of the tab ends at the same column.'''
+    rows = fit_title_to_rows(title, draw_data.tab_bar_lines)
+    if draw_data.max_tab_title_length > 0:
+        rows = [fit_title_line(x, draw_data.max_tab_title_length) for x in rows]
+    width = draw_data.title_width or max(map(title_line_width, rows))
+    line = fit_title_line(rows[max(0, min(draw_data.tab_bar_row, len(rows) - 1))], width)
+    start = screen.cursor.x
+    draw_attributed_string(line, screen)
+    if (padding := width - (screen.cursor.x - start)) > 0:
+        screen.draw(' ' * padding)
+
+
 def draw_title(draw_data: DrawData, screen: Screen, tab: TabBarData, index: int, max_title_length: int = 0) -> None:
     title = apply_title_template(draw_data, tab, index, max_title_length)
+    if draw_data.tab_bar_edge not in ('left', 'right'):
+        if draw_data.tab_bar_lines > 1:
+            draw_title_row(draw_data, screen, title)
+            return
+        title = title.replace('\n', ' · ')
     if draw_data.max_tab_title_lines > 1 and draw_data.wrap_width:
         title = wrap_title(title, draw_data.wrap_width)
     if '\n' in title:
@@ -836,6 +882,7 @@ class TabBar:
         # tab gets its own row(s).
         self.max_tab_title_lines = max(1, opts.tab_title_max_lines) if self.is_vertical else 1
         self.tab_title_wrap = opts.tab_title_wrap if self.is_vertical else 0
+        self.tab_bar_lines = 1 if self.is_vertical else max(1, opts.tab_bar_lines)
         self.margin_width = pt_to_px(opts.tab_bar_margin_width, self.os_window_id)
         self.cell_width, cell_height = cell_size_for_window(self.os_window_id)
         if not hasattr(self, 'screen'):
@@ -878,6 +925,7 @@ class TabBar:
             self.max_tab_title_lines,
             0,  # resolved per-layout, since 'yes' means the tab bar's width
             self.os_window_id,
+            self.tab_bar_lines,
         )
         ts = opts.tab_bar_style
         self.draw_func_is_custom = ts == 'custom'
@@ -1033,7 +1081,7 @@ class TabBar:
         else:
             available_width = tab_bar.width - 2 * self.margin_width
             ncells = max(4, available_width // cell_width)
-            s.resize(1, ncells)
+            s.resize(self.tab_bar_lines, ncells)
             s.reset_mode(DECAWM)
             cell_area_width = ncells * cell_width
             available_width_for_left_margin = max(0, tab_bar.width - self.margin_width - cell_area_width)
@@ -1119,23 +1167,54 @@ class TabBar:
         last_tab = data[-1] if data else None
         ed = ExtraData()
         self.last_laid_out_tabs = data
+        num_rows = s.lines
+
+        def set_tab_attrs(tab: TabBarData) -> None:
+            s.cursor.bg = as_rgb(self.draw_data.tab_bg(tab))
+            s.cursor.fg = as_rgb(self.draw_data.tab_fg(tab))
+            s.cursor.bold, s.cursor.italic = self.active_font_style if tab.is_active else self.inactive_font_style
+
+        def draw_rows(i: int, tab: TabBarData, before: int, max_tab_length: int, title_width: int = 0) -> int:
+            # Draw each line of the tab, leaving the cursor after the widest
+            end = right = before
+            for row in range(num_rows):
+                s.cursor.x, s.cursor.y = before, row
+                set_tab_attrs(tab)
+                dd = self.draw_data._replace(tab_bar_row=row, title_width=title_width)
+                end = max(end, self.draw_func(dd, s, tab, before, max_tab_length, i + 1, tab is last_tab, ed))
+                right = max(right, s.cursor.x)
+            s.cursor.x, s.cursor.y = right, 0
+            return end
 
         def draw_tab(i: int, tab: TabBarData, cell_ranges: list[TabExtent], max_tab_length: int) -> None:
             ed.prev_tab = data[i - 1] if i > 0 else None
             ed.next_tab = data[i + 1] if i + 1 < len(data) else None
-            s.cursor.bg = as_rgb(self.draw_data.tab_bg(tab))
-            s.cursor.fg = as_rgb(self.draw_data.tab_fg(tab))
-            s.cursor.bold, s.cursor.italic = self.active_font_style if tab.is_active else self.inactive_font_style
+            set_tab_attrs(tab)
             before = s.cursor.x
-            end = self.draw_func(self.draw_data, s, tab, before, max_tab_length, i + 1, tab is last_tab, ed)
+            if num_rows == 1:
+                end = self.draw_func(self.draw_data, s, tab, before, max_tab_length, i + 1, tab is last_tab, ed)
+            elif ed.for_layout or max_tab_length >= ideal_tab_lengths[i]:
+                end = draw_rows(i, tab, before, max_tab_length)
+            else:
+                # Every line of the tab must be cut to the same width, so cut
+                # the title rather than leave it to the style, which would only
+                # see the line it is drawing. The decorations drawn around the
+                # title have the same width whatever the title's.
+                title_width = widest_titles[i] - (ideal_tab_lengths[i] - max_tab_length)
+                if title_width > 0:
+                    end = draw_rows(i, tab, before, unconstrained_tab_length, title_width)
+                else:
+                    end = draw_rows(i, tab, before, max_tab_length, 1)
             s.cursor.bg = s.cursor.fg = 0
-            cell_ranges.append(TabExtent(tab_id=tab.tab_id, x=CellRange(before, end)))
+            cell_ranges.append(TabExtent(tab_id=tab.tab_id, x=CellRange(before, end), y=CellRange(0, num_rows - 1)))
             if not ed.for_layout and tab is not last_tab and s.cursor.x > s.columns - max_tab_lengths[i + 1]:
                 # Stop if there is no space for next tab
-                s.cursor.x = s.columns - 2
                 s.cursor.bg = as_rgb(color_as_int(self.draw_data.default_bg))
-                s.cursor.fg = as_rgb(0xFF0000)
-                s.draw(' …')
+                for row in range(num_rows):
+                    s.cursor.x, s.cursor.y = s.columns - 2, row
+                    s.cursor.fg = as_rgb(0xFF0000)
+                    s.draw(' …' if row == num_rows - 1 else '  ')
+                s.cursor.y = 0
                 raise StopIteration()
 
         unconstrained_tab_length = max(1, s.columns - 2)
@@ -1143,13 +1222,21 @@ class TabBar:
         default_max_tab_length = max(1, (s.columns // max(1, len(data))) - 1)
         max_tab_lengths = [default_max_tab_length for _ in range(len(data))]
         overhangs = [0] * len(data)
+        # The width of the widest line of each title, for tab bars of more than one line
+        widest_titles = [0] * len(data)
         truncated: list[int] = []
         active_idx = 0
         ed.for_layout = True
         for i, t in enumerate(data):
+            if num_rows > 1:
+                s.cursor.x = 0
+                draw_rows(i, t, 0, unconstrained_tab_length, 1)
+                narrowest = s.cursor.x
             s.cursor.x = 0
             draw_tab(i, t, [], unconstrained_tab_length)
             ideal_tab_lengths[i] = tl = max(1, s.cursor.x)
+            if num_rows > 1:
+                widest_titles[i] = max(1, tl - narrowest + 1)
             if t.is_active:
                 active_idx = i
             if tl < default_max_tab_length:
@@ -1200,8 +1287,10 @@ class TabBar:
                 for n, i in enumerate(over_achievers):
                     max_tab_lengths[i] = min(ideal_tab_lengths[i], max_tab_lengths[i] + amt + (n < rem))
 
-        s.cursor.x = 0
-        s.erase_in_line(2, False)
+        for row in range(num_rows):
+            s.cursor.x, s.cursor.y = 0, row
+            s.erase_in_line(2, False)
+        s.cursor.y = 0
         cr: list[TabExtent] = []
         ed.for_layout = False
         for i, t in enumerate(data):
@@ -1210,7 +1299,11 @@ class TabBar:
             except StopIteration:
                 break
         self.tab_extents = cr
-        s.erase_in_line(0, False)  # Ensure no long titles bleed after the last tab
+        x = s.cursor.x
+        for row in range(num_rows):  # Ensure no long titles bleed after the last tab
+            s.cursor.x, s.cursor.y = x, row
+            s.erase_in_line(0, False)
+        s.cursor.y = 0
         self.align()
         self.draw_drop_insert_marker()
         return self._update_edge_defaults(False)
@@ -1344,8 +1437,9 @@ class TabBar:
                 s.draw('━' * s.columns)
         else:
             coordinate = extents[idx].x.start if idx < len(extents) else (extents[-1].x.end + 1 if extents else 0)
-            s.cursor.x, s.cursor.y = min(s.columns - 1, coordinate), 0
-            s.draw('┃')
+            for row in range(s.lines):
+                s.cursor.x, s.cursor.y = min(s.columns - 1, coordinate), row
+                s.draw('┃')
         s.cursor.fg = s.cursor.bg = 0
 
     def align_with_factor(self, factor: int = 1) -> None:
@@ -1354,8 +1448,10 @@ class TabBar:
         end = self.tab_extents[-1].x.end
         if end < self.screen.columns - 1:
             shift = (self.screen.columns - end) // factor
-            self.screen.cursor.x = 0
-            self.screen.insert_characters(shift)
+            for row in range(self.screen.lines):
+                self.screen.cursor.x, self.screen.cursor.y = 0, row
+                self.screen.insert_characters(shift)
+            self.screen.cursor.y = 0
             self.tab_extents = tuple(te.shifted(x=shift) for te in self.tab_extents)
 
     def destroy(self) -> None:
