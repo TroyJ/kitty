@@ -4142,7 +4142,31 @@ start_drag_with_data(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
 
 // Boilerplate {{{
 
+
+// kitty-tj: accept drags of tabs from other kittys (kitty/adopt.py). macOS delivers a drag to a view only for the
+// pasteboard types the view registered, and a tab drag's type names the pid of the kitty it comes from, so kitty-tj
+// registers the types of the kittys it could take a tab from as it finds them.
+static PyObject*
+register_drop_mimes(PyObject *self UNUSED, PyObject *args) {
+    unsigned long long os_window_id; PyObject *seq;
+    if (!PyArg_ParseTuple(args, "KO!", &os_window_id, &PyTuple_Type, &seq)) return NULL;
+    OSWindow *w = os_window_for_id(os_window_id);
+    if (!w || !w->handle) Py_RETURN_FALSE;
+    size_t n = PyTuple_GET_SIZE(seq);
+    if (!n) Py_RETURN_TRUE;
+    const char **mimes = calloc(n, sizeof(char*));
+    if (!mimes) return PyErr_NoMemory();
+    for (size_t i = 0; i < n; i++) {
+        mimes[i] = PyUnicode_AsUTF8(PyTuple_GET_ITEM(seq, i));
+        if (!mimes[i]) { free(mimes); return NULL; }
+    }
+    register_mimes_for_drop(w, mimes, n);
+    free(mimes);
+    Py_RETURN_TRUE;
+}
+
 static PyMethodDef module_methods[] = {
+    METHODB(register_drop_mimes, METH_VARARGS),
     METHODB(set_custom_cursor, METH_VARARGS),
     METHODB(is_css_pointer_name_valid, METH_O),
     {"toggle_os_window_visibility", (PyCFunction)(void (*)(void))(toggle_os_window_visibility), METH_VARARGS | METH_KEYWORDS, NULL},

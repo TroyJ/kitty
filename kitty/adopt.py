@@ -45,6 +45,11 @@ closing: dict[int, float] = {}
 # watched pids whose leader was already gone when the move happened: the process group is polled instead
 group_watched: set[int] = set()
 pulls: list[tuple[subprocess.Popen[bytes], int, int]] = []
+# os window id -> the tab drag types registered on it (see _register_senders)
+registered: dict[int, set[str]] = {}
+last_scan = 0.
+SCAN_INTERVAL = 1.0
+SENDER_SOCKET_RE = re.compile(r'^kitty-(\d+)$')
 
 
 def debug(msg: str) -> None:
@@ -259,6 +264,38 @@ def _process(timer_id: int | None = None) -> None:
             conn.close()
     _poll_watched()
     _poll_pulls()
+    _register_senders()
+
+
+def _register_senders() -> None:
+    # macOS hands a drag to a window only for the pasteboard types it registered, and a tab drag's type names the
+    # sending kitty's pid. So every second, the tab drag types of the kittys that have a control socket at
+    # /tmp/kitty-<pid> (the only ones a tab can be taken from) are registered on every OS window here.
+    global last_scan
+    from .boss import get_boss
+    from .fast_data_types import monotonic, register_drop_mimes
+
+    now = monotonic()
+    if now - last_scan < SCAN_INTERVAL:
+        return
+    last_scan = now
+    mimes = set()
+    with suppress(OSError):
+        for entry in os.scandir('/tmp'):
+            if (m := SENDER_SOCKET_RE.match(entry.name)) and int(m.group(1)) != os.getpid():
+                mimes.add(f'application/net.kovidgoyal.kitty-tab-{m.group(1)}')
+    boss = get_boss()
+    for os_window_id in tuple(registered):
+        if os_window_id not in boss.os_window_map:
+            del registered[os_window_id]
+    for os_window_id in boss.os_window_map:
+        have = registered.setdefault(os_window_id, set())
+        new = mimes - have
+        if new:
+            with suppress(Exception):
+                if register_drop_mimes(os_window_id, tuple(sorted(new))):
+                    have |= new
+                    debug(f'registered tab drag types on OS window {os_window_id}: {sorted(new)}')
 
 
 # The OS window a tab is being pulled into by a drop, so the tab opens where it was dropped.
