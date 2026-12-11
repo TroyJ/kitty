@@ -2146,6 +2146,31 @@ justified_quarter_circle(Canvas *self, Corner corner) {
     fill_circle_of_radius(self, cx, cy, radius, 255);
 }
 
+// kitty-tj: rounded tab corners (U+E0E0 to U+E0E7), for a custom tab_bar.py. The glyph is filled (drawn in the
+// foreground colour) where the tab is, so it is drawn with the tab's colour as foreground over the bar's colour.
+// A corner may span several cells: each cell draws its slice of one arc, `cells` wide, this cell being `index` from
+// the left. `right` mirrors it for the tab's right side. A corner is convex: the arc of radius r joins the tab's
+// straight side (at the left edge of the span) to its top (the top of the cell). A flare is concave: the fill hugs
+// the bottom of the span on the tab's side, curving up to meet the tab's side, as a browser tab meets its toolbar.
+// The radius is given in cell widths and capped at the cell's height.
+static void
+tab_corner(Canvas *self, uint cells, uint index, bool right, bool flare, double radius_in_widths) {
+    const double w = self->width, h = self->height, total = cells * w;
+    const double r = MIN(radius_in_widths * w, h);
+    const double cx = flare ? total - r : r, cy = flare ? h - r : r;
+    for (uint y = 0; y < self->height; y++) {
+        for (uint x = 0; x < self->width; x++) {
+            double px = index * w + x + 0.5, py = y + 0.5;
+            if (right) px = total - px;
+            const double dx = px - cx, dy = py - cy;
+            const bool outside = dx * dx + dy * dy > r * r;
+            const bool in_box = flare ? (px > cx && py > cy) : (px < cx && py < cy);
+            const bool fill = flare ? (in_box && outside) : !(in_box && outside);
+            self->mask[y * self->width + x] = fill ? 255 : 0;
+        }
+    }
+}
+
 // Justified half circle outline (white/unfilled circle arc)
 // Diameter = cell width for all edges.
 // For left/right, center is at the cell edge so that two adjacent arcs
@@ -2829,6 +2854,18 @@ render_box_char(char_type ch, uint8_t *buf, unsigned width, unsigned height, dou
             S(0x1fbed, justified_quarter_circle, BOTTOM_LEFT);
             S(0x1fbee, justified_quarter_circle, BOTTOM_RIGHT);
             S(0x1fbef, justified_quarter_circle, TOP_LEFT);
+
+            // kitty-tj: rounded tab corners (tab_corner). One cell a corner, radius one cell width:
+            S(0xe0e0, tab_corner, 1, 0, false, false, 1.0);
+            S(0xe0e1, tab_corner, 1, 0, true, false, 1.0);
+            // Two cells a corner (left: outer, inner; right: inner, outer), radius two cell widths:
+            S(0xe0e2, tab_corner, 2, 0, false, false, 2.0);
+            S(0xe0e3, tab_corner, 2, 1, false, false, 2.0);
+            S(0xe0e4, tab_corner, 2, 0, true, false, 2.0);
+            S(0xe0e5, tab_corner, 2, 1, true, false, 2.0);
+            // Bottom flares, one cell, radius one cell width: left of the tab, right of the tab:
+            S(0xe0e6, tab_corner, 1, 0, false, true, 1.0);
+            S(0xe0e7, tab_corner, 1, 0, true, true, 1.0);
 
             // U+1CC1B-1CC1E Box drawing variants
             // 1CC1B: HORIZONTAL AND UPPER RIGHT - full hline + half vline going up from right quarter

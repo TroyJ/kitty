@@ -1416,6 +1416,14 @@ box_chars = {  # {{{
     '\ue0bf',
     '\ue0d6',
     '\ue0d7',
+    '\ue0e0',  # kitty-tj: rounded tab corners
+    '\ue0e1',  # kitty-tj: rounded tab corners
+    '\ue0e2',  # kitty-tj: rounded tab corners
+    '\ue0e3',  # kitty-tj: rounded tab corners
+    '\ue0e4',  # kitty-tj: rounded tab corners
+    '\ue0e5',  # kitty-tj: rounded tab corners
+    '\ue0e6',  # kitty-tj: rounded tab corners
+    '\ue0e7',  # kitty-tj: rounded tab corners
     '\uee00',
     '\uee01',
     '\uee02',

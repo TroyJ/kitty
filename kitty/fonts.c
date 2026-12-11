@@ -866,6 +866,7 @@ font_for_cell(
         case 0x2800 ... 0x28ff:
         case 0xe0b0 ... 0xe0bf:
         case 0xe0d6 ... 0xe0d7:   // powerline box drawing
+        case 0xe0e0 ... 0xe0e7:   // kitty-tj: rounded tab corners (decorations.c, tab_corner)
         case 0xee00 ... 0xee0b:   // fira code progress bar/spinner
         case 0x1fb00 ... 0x1fbae: // symbols for legacy computing
         case 0x1fbce ... 0x1fbef: // blocks, diagonals, circles (legacy computing)
