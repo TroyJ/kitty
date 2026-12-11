@@ -95,6 +95,8 @@ class DrawData(NamedTuple):
     # The cells every line of a title in a tab bar of more than one line is
     # cut or padded to, zero meaning the width of its widest line
     title_width: int = 0
+    # Where a title with fewer lines than the tab bar sits: top, center or bottom
+    tab_bar_lines_align: str = 'center'
 
     def tab_fg(self, tab: TabBarData) -> int:
         if tab.is_active:
@@ -507,17 +509,17 @@ def truncate_line(line: str, width: int) -> str:
     return out + '…'
 
 
-def fit_title_to_rows(title: str, num_rows: int) -> list[str]:
-    '''Split title at its newlines into exactly num_rows lines, centred
-    vertically; when the blank lines cannot be split evenly, the extra one goes
-    above. When there are too many lines, the top line holds all the ones that
-    do not fit, joined with a middle dot.'''
+def fit_title_to_rows(title: str, num_rows: int, align: str = 'center') -> list[str]:
+    '''Split title at its newlines into exactly num_rows lines, placed at the
+    top, the bottom or centred (align); centred, when the blank lines cannot be
+    split evenly, the extra one goes above. When there are too many lines, the
+    top line holds all the ones that do not fit, joined with a middle dot.'''
     lines = title.split('\n')
     if len(lines) > num_rows:
         k = len(lines) - num_rows + 1
         lines[:k] = [' · '.join(lines[:k])]
     blank = num_rows - len(lines)
-    above = (blank + 1) // 2
+    above = 0 if align == 'top' else blank if align == 'bottom' else (blank + 1) // 2
     return [''] * above + lines + [''] * (blank - above)
 
 
@@ -533,7 +535,7 @@ def draw_title_row(draw_data: DrawData, screen: Screen, title: str) -> None:
     '''Draw the line of title for the row being drawn in a tab bar of more than
     one line, cut or padded to the same width as the tab's other lines, so that
     every line of the tab ends at the same column.'''
-    rows = fit_title_to_rows(title, draw_data.tab_bar_lines)
+    rows = fit_title_to_rows(title, draw_data.tab_bar_lines, draw_data.tab_bar_lines_align)
     if draw_data.max_tab_title_length > 0:
         rows = [fit_title_line(x, draw_data.max_tab_title_length) for x in rows]
     width = draw_data.title_width or max(map(title_line_width, rows))
@@ -929,7 +931,7 @@ class TabBar:
             0,  # resolved per-layout, since 'yes' means the tab bar's width
             self.os_window_id,
             self.tab_bar_lines,
-        )
+        )._replace(tab_bar_lines_align=opts.tab_bar_lines_align)
         ts = opts.tab_bar_style
         self.draw_func_is_custom = ts == 'custom'
         if ts == 'separator':

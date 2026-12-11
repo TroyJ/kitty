@@ -894,6 +894,11 @@ class TestTabBar(BaseTest):
         self.ae(f('a\nb\nc', 3), ['a', 'b', 'c'])
         self.ae(f('a\nb\nc\nd\ne', 3), ['a · b · c', 'd', 'e'])
         self.ae(f('', 2), ['', ''])
+        self.ae(f('a', 3, 'top'), ['a', '', ''])
+        self.ae(f('a', 3, 'bottom'), ['', '', 'a'])
+        self.ae(f('a\nb', 3, 'top'), ['a', 'b', ''])
+        self.ae(f('a\nb', 3, 'bottom'), ['', 'a', 'b'])
+        self.ae(f('a\nb\nc\nd', 3, 'top'), ['a · b', 'c', 'd'])
 
     def test_one_line_tab_bar_joins_title_lines(self) -> None:
         for style in ('fade', 'separator', 'powerline', 'slant'):
