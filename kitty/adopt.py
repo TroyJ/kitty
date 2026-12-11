@@ -331,6 +331,21 @@ def sender_socket(sender_pid: int) -> str:
     return f'/tmp/kitty-{sender_pid}'
 
 
+def sender_kitten_path() -> str:
+    'adopt_send.py as a file the other kitty can run: beside this module in a source build, else in the app.'
+    beside = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'adopt_send.py')
+    if os.path.exists(beside):
+        return beside
+    from .constants import kitty_exe
+    # A frozen build: the macOS app's Contents/Resources/kitty-tj, or share/kitty-tj beside a Linux package's bin/.
+    bindir = os.path.dirname(os.path.realpath(kitty_exe()))
+    for share in (os.path.join(os.path.dirname(bindir), 'Resources'), os.path.join(os.path.dirname(bindir), 'share')):
+        q = os.path.join(share, 'kitty-tj', 'adopt_send.py')
+        if os.path.exists(q):
+            return q
+    return beside
+
+
 def pull_tab(sender_pid: int, tab_id: int, os_window_id: int) -> None:
     'Called on a drop of a tab from another kitty: run the sending kitten inside it.'
     from .boss import get_boss
@@ -345,7 +360,7 @@ def pull_tab(sender_pid: int, tab_id: int, os_window_id: int) -> None:
             f'The kitty the tab came from (pid {sender_pid}) has no control socket at {sock}. It needs'
             f' allow_remote_control socket-only and listen_on unix:/tmp/kitty-{{kitty_pid}} in its kitty.conf.')
         return
-    kitten = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'adopt_send.py')
+    kitten = sender_kitten_path()
     env = {k: v for k, v in os.environ.items() if not k.startswith('KITTY_')}
     cmd = [kitten_exe(), '@', '--to', f'unix:{sock}', 'kitten', '--match', 'all', kitten, str(tab_id), socket_path]
     debug(f'pulling tab {tab_id} from {sender_pid}: {cmd}')
