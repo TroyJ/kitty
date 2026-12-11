@@ -1021,12 +1021,15 @@ window_focus_callback(GLFWwindow *w, int focused) {
 
 #define TAB_DRAG_MIME_NUMBER 400
 #define WINDOW_DRAG_MIME_NUMBER 401
+#define FOREIGN_TAB_DRAG_MIME_NUMBER 402
 
 static int
 is_droppable_mime(const char *mime) {
     static char tab_mime[64] = {0};
     if (!tab_mime[0]) snprintf(tab_mime, sizeof(tab_mime), "application/net.kovidgoyal.kitty-tab-%d", getpid());
     if (strcmp(mime, tab_mime) == 0) return TAB_DRAG_MIME_NUMBER;
+    // kitty-tj: a tab dragged out of another kitty, moved here with its programs (kitty/adopt.py)
+    if (strncmp(mime, "application/net.kovidgoyal.kitty-tab-", sizeof("application/net.kovidgoyal.kitty-tab-") - 1) == 0) return FOREIGN_TAB_DRAG_MIME_NUMBER;
     static char window_mime[64] = {0};
     if (!window_mime[0]) snprintf(window_mime, sizeof(window_mime), "application/net.kovidgoyal.kitty-window-%d", getpid());
     if (strcmp(mime, window_mime) == 0) return WINDOW_DRAG_MIME_NUMBER;
