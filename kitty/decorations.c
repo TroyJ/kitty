@@ -2858,11 +2858,12 @@ render_box_char(char_type ch, uint8_t *buf, unsigned width, unsigned height, dou
             // kitty-tj: rounded tab corners (tab_corner). One cell a corner, radius one cell width:
             S(0xe0e0, tab_corner, 1, 0, false, false, 1.0);
             S(0xe0e1, tab_corner, 1, 0, true, false, 1.0);
-            // Two cells a corner (left: outer, inner; right: inner, outer), radius two cell widths:
-            S(0xe0e2, tab_corner, 2, 0, false, false, 2.0);
-            S(0xe0e3, tab_corner, 2, 1, false, false, 2.0);
-            S(0xe0e4, tab_corner, 2, 0, true, false, 2.0);
-            S(0xe0e5, tab_corner, 2, 1, true, false, 2.0);
+            // Two cells a corner (left: outer, inner; right: inner, outer), radius tab_corner_radius cell widths, at
+            // most the two cells (a config reload frees every font group, so these are drawn again with the new value):
+            S(0xe0e2, tab_corner, 2, 0, false, false, MIN(OPT(tab_corner_radius), 2.0));
+            S(0xe0e3, tab_corner, 2, 1, false, false, MIN(OPT(tab_corner_radius), 2.0));
+            S(0xe0e4, tab_corner, 2, 0, true, false, MIN(OPT(tab_corner_radius), 2.0));
+            S(0xe0e5, tab_corner, 2, 1, true, false, MIN(OPT(tab_corner_radius), 2.0));
             // Bottom flares, one cell, radius one cell width: left of the tab, right of the tab:
             S(0xe0e6, tab_corner, 1, 0, false, true, 1.0);
             S(0xe0e7, tab_corner, 1, 0, true, true, 1.0);

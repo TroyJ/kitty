@@ -2472,6 +2472,20 @@ extra one goes above.
 )
 
 opt(
+    'tab_corner_radius',
+    '2.0',
+    option_type='positive_float',
+    ctype='float',
+    long_text='''
+The radius, in cell widths, of the rounded tab corners kitty draws itself for
+the two-cell corner glyphs U+E0E2 to U+E0E5, which a custom
+:file:`tab_bar.py` can use (see :opt:`tab_bar_style`). It is capped at the
+two cells' width and at the cell height; :code:`0` gives square corners. A
+config reload draws the corners again with the new radius.
+''',
+)
+
+opt(
     'tab_title_wrap',
     'no',
     option_type='tab_title_wrap',

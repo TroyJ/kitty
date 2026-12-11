@@ -427,6 +427,33 @@ class Rendering(FontBaseTest):
         test_render_line(line)
         self.assertEqual(len(self.sprites) - prerendered, len(box_chars))
 
+    def test_tab_corner_radius(self):
+        # kitty-tj: the two-cell tab corners U+E0E2 to U+E0E5 follow tab_corner_radius, and a new value is drawn after
+        # set_font_family() (what a config reload calls), not served from the old sprites.
+        from kitty.fast_data_types import create_test_font_group, render_box_char
+        from kitty.fonts.render import set_font_family
+
+        def corner(radius):
+            opts = self.set_options({'font_size': self.font_size, 'tab_corner_radius': radius})
+            set_font_family(opts)
+            w, h, _ = create_test_font_group(self.font_size, self.dpi, self.dpi)
+            direct = render_box_char(0xe0e2, w, h, 1, self.dpi, self.dpi)
+            s = self.create_screen(cols=3, lines=1, scrollback=0, options={'tab_corner_radius': radius})
+            s.draw('\ue0e2')
+            line = s.line(0)
+            test_render_line(line)
+            pixels = array.array('I', self.sprites[sprite_idx_to_pos(line.sprite_at(0), setup_for_testing.xnum, setup_for_testing.ynum)])
+            self.ae(bytes(p & 0xFF for p in pixels), direct, f'U+E0E2 on screen not drawn with radius {radius}')
+            return direct
+
+        r0, r1, r2, again = corner(0), corner(1), corner(2), corner(0)
+        self.ae(r0, b'\xff' * len(r0), 'radius 0 is a square corner')
+        self.assertNotEqual(r1, r2)
+        self.assertNotEqual(r0, r1)
+        self.assertGreater(r1.count(0), 0)
+        self.assertGreater(r2.count(0), r1.count(0))
+        self.ae(again, r0)
+
     def test_line_thickness_scales_with_font_size(self):
         from kitty.fast_data_types import create_test_font_group, render_box_char
         from kitty.fonts.render import set_font_family
