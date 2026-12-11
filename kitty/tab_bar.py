@@ -46,6 +46,10 @@ from .utils import color_as_int, log_error, sgr_sanitizer_pat
 if is_macos:
     from .fast_data_types import cocoa_is_secure_input_enabled  # type: ignore
 
+# kitty-tj: this kitty draws the rounded tab corner glyphs U+E0E0 to U+E0E7 itself (decorations.c, tab_corner), so a
+# custom tab_bar.py can test getattr(kitty.tab_bar, 'TJ_TAB_CORNER_GLYPHS', False) before using them.
+TJ_TAB_CORNER_GLYPHS = True
+
 
 class TabBarData(NamedTuple):
     title: str
