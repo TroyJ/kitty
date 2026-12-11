@@ -49,6 +49,7 @@ def _serve(path: str) -> None:
             for extra in fds[1:]:
                 os.close(extra)
             incoming.put((conn, json.loads(msg), fds[0]))
+            log_error(f'kitty-tj adopt: received fd {fds[0]}')
         except Exception as e:
             log_error(f'kitty-tj adopt: bad message: {e}')
             with suppress(Exception):
@@ -66,6 +67,8 @@ def _process(timer_id: int | None = None) -> None:
 
 
     boss = get_boss()
+    if not incoming.empty():
+        log_error('kitty-tj adopt: processing')
     while True:
         try:
             conn, info, fd = incoming.get_nowait()
@@ -112,3 +115,4 @@ def start_if_requested() -> None:
 
     threading.Thread(target=_serve, args=(path,), daemon=True, name='kitty-tj-adopt').start()
     add_timer(_process, 0.1, True)
+    log_error(f'kitty-tj adopt: listening on {path}')
