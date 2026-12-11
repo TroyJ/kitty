@@ -45,6 +45,15 @@ def handle_result(args: list[str], answer: str, target_window_id: int, boss: Any
     report: dict[str, Any] = {'tab_id': tab_id, 'sender_pid': os.getpid()}
     tab = boss.tab_for_id(tab_id)
     if tab is None:
+        # The sending kitty treats a tab dropped outside itself as "move it to a new OS window" (Boss._move_tab_to, in
+        # on_drag_source_finished), and does that before this kitten runs: the windows are now in a new tab, with a
+        # new id, made active, alone in a new OS window.
+        t = boss.active_tab
+        tm = boss.active_tab_manager
+        if t is not None and tm is not None and t.id > tab_id and len(tm.tabs) == 1:
+            tab = t
+            report['followed_detached_tab'] = t.id
+    if tab is None:
         report['error'] = f'no tab {tab_id}'
         return json.dumps(report)
     windows = [w for w in tab if w.child.child_fd is not None and w.child.pid]
