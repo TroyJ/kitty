@@ -3810,6 +3810,10 @@ class Boss:
         from .window_title_bar import clear_caches
 
         clear_caches()
+        # kitty-tj: the custom tab_bar.py too, so the tab bars redrawn by apply_new_options() use the new file
+        from .tab_bar import clear_caches as clear_tab_bar_caches
+
+        clear_tab_bar_caches()
         self.apply_new_options(opts)
         from .open_actions import clear_caches
 
@@ -3818,9 +3822,6 @@ class Boss:
 
         clear_mime_cache()
         store_effective_config()
-        from .tab_bar import clear_caches
-
-        clear_caches()
 
         from .shaders.slang import clear_caches
 
