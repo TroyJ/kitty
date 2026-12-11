@@ -489,6 +489,9 @@ class Boss:
             self.misc_config_errors.append(effective_config_error)
 
     def startup_first_child(self, os_window_id: int | None, startup_sessions: Iterable[Session] = ()) -> None:
+        from .adopt import start_if_requested
+
+        start_if_requested()  # kitty-tj: adopt ptys handed over by another terminal (kitty/adopt.py)
         si = startup_sessions or create_sessions(get_options(), self.args, default_session=get_options().startup_session)
         focused_os_window = wid = 0
         token = os.environ.pop('XDG_ACTIVATION_TOKEN', '')

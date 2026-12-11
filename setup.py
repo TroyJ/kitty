@@ -1863,6 +1863,13 @@ MimeType=image/*;application/x-sh;application/x-shellscript;inode/directory;text
     os.symlink(os.path.relpath(launcher, os.path.dirname(in_src_launcher)), in_src_launcher)
 
 
+# Troy's fork: with KITTY_TJ_BUNDLE=1 the source build's macOS bundle is kitty-tj.app, with its own bundle
+# identifier, so it runs beside stock kitty as a separate app. Everything else (appname, config folder) is unchanged.
+KITTY_TJ = os.environ.get('KITTY_TJ_BUNDLE') == '1'
+KITTY_TJ_NAME = 'kitty-tj'
+KITTY_TJ_BUNDLE_ID = 'au.com.jezewski.kitty-tj'
+
+
 def macos_info_plist(for_quake: str = '') -> bytes:
     import plistlib
 
@@ -2003,10 +2010,10 @@ def macos_info_plist(for_quake: str = '') -> bytes:
 
     pl = dict(
         # Naming
-        CFBundleName=f'{appname}-quick-access' if for_quake else appname,
-        CFBundleDisplayName=f'{appname}-quick-access' if for_quake else appname,
+        CFBundleName=f'{appname}-quick-access' if for_quake else (KITTY_TJ_NAME if KITTY_TJ else appname),
+        CFBundleDisplayName=f'{appname}-quick-access' if for_quake else (KITTY_TJ_NAME if KITTY_TJ else appname),
         # Identification
-        CFBundleIdentifier=f'net.kovidgoyal.{appname}' + ('-quick-access' if for_quake else ''),
+        CFBundleIdentifier=(KITTY_TJ_BUNDLE_ID if KITTY_TJ else f'net.kovidgoyal.{appname}') + ('-quick-access' if for_quake else ''),
         # Bundle Version Info
         CFBundleVersion=VERSION,
         CFBundleShortVersionString=VERSION,
@@ -2103,7 +2110,7 @@ def create_quick_access_bundle(kapp: str, quake_desc: str = 'Quick access to kit
 
 
 def create_minimal_macos_bundle(args: Options, launcher_dir: str, relocate: bool = False) -> None:
-    kapp = os.path.join(launcher_dir, 'kitty.app')
+    kapp = os.path.join(launcher_dir, f'{KITTY_TJ_NAME}.app' if KITTY_TJ else 'kitty.app')
     if os.path.exists(kapp):
         shutil.rmtree(kapp)
     bin_dir = os.path.join(kapp, 'Contents/MacOS')
