@@ -489,9 +489,6 @@ class Boss:
             self.misc_config_errors.append(effective_config_error)
 
     def startup_first_child(self, os_window_id: int | None, startup_sessions: Iterable[Session] = ()) -> None:
-        from .adopt import start as start_adopt
-
-        start_adopt()  # kitty-tj: take tabs moved here from another kitty (kitty/adopt.py)
         si = startup_sessions or create_sessions(get_options(), self.args, default_session=get_options().startup_session)
         focused_os_window = wid = 0
         token = os.environ.pop('XDG_ACTIVATION_TOKEN', '')
@@ -2310,15 +2307,6 @@ class Boss:
             window_id = int(widb)
             tm.on_window_drop(x, y, window_id)
             set_window_being_dragged()
-            self._reset_drop_previews()
-            return
-        from .adopt import debug, foreign_tab_in_drop, pull_tab
-
-        debug(f'drop on OS window {os_window_id} at {x},{y}: {sorted(drop)}')
-
-        if (foreign := foreign_tab_in_drop(drop)) is not None:
-            # kitty-tj: a tab dragged out of another kitty is moved here, with its running programs (kitty/adopt.py)
-            pull_tab(foreign[0], foreign[1], os_window_id)
             self._reset_drop_previews()
             return
         if (tidb := drop.get(f'application/net.kovidgoyal.kitty-tab-{os.getpid()}')) and (tab := self.tab_for_id(int(tidb))):

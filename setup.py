@@ -2182,10 +2182,6 @@ def package(args: Options, bundle_type: str, do_build_all: bool = True) -> None:
         safe_makedirs(odir)
         build_terminfo['compile_terminfo'](odir)
     shutil.copy2('terminfo/kitty.terminfo', os.path.join(libdir, 'terminfo'))
-    # Troy's fork: the kitten that sends a tab to kitty-tj is run by the other kitty from a file, and a frozen build
-    # keeps no .py files, so it is carried as a plain file (share/ is Contents/Resources in the macOS app).
-    safe_makedirs(os.path.join(ddir, 'share', 'kitty-tj'))
-    shutil.copy2('kitty/adopt_send.py', os.path.join(ddir, 'share', 'kitty-tj', 'adopt_send.py'))
     shutil.copy2('terminfo/kitty.termcap', os.path.join(libdir, 'terminfo'))
     shutil.copy2('__main__.py', libdir)
     shutil.copy2('logo/kitty-128.png', os.path.join(libdir, 'logo'))

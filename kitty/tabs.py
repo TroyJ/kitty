@@ -932,17 +932,6 @@ class Tab:  # {{{
         startup_command_via_shell_integration: Sequence[str] | str = (),
         launch_request: LaunchRequest | None = None,
     ) -> Child:
-        from .adopt import take_pending
-
-        if (adopt := take_pending()) is not None:
-            # kitty-tj: this window takes over a pty another terminal started (kitty/adopt.py)
-            from .child import AdoptedChild
-
-            aenv = dict(env or {})
-            aenv['KITTY_WINDOW_ID'] = str(next_window_id())
-            achild = AdoptedChild(adopt['fd'], int(adopt['pid']), adopt.get('cmdline') or ['adopted'], adopt.get('cwd') or self.cwd, aenv)
-            achild.fork()
-            return achild
         check_for_suitability = True
         if cmd is None:
             if use_shell:

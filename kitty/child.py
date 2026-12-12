@@ -1003,31 +1003,3 @@ class Child:
         if self.pid is None:
             return -1
         return memory_used_by_process_tree_rooted_at(self.pid, check_if_cgroup_root=False)
-
-
-class AdoptedChild(Child):
-    '''
-    kitty-tj: a child that was started by another terminal and handed over to this one by its pty master fd
-    (see kitty/adopt.py). Nothing is spawned: fork() takes the received fd and the pid of the process the other
-    terminal started (the session leader, /usr/bin/login on macOS), which is not a child of this process.
-    '''
-
-    def __init__(self, master_fd: int, pid: int, argv: Sequence[str], cwd: str, env: dict[str, str] | None = None):
-        super().__init__(argv, cwd, env=env)
-        self.adopted_fd = master_fd
-        self.adopted_pid = pid
-        self.should_run_via_run_shell_kitten = False
-
-    def fork(self) -> int | None:
-        if self.forked:
-            return None
-        self.forked = True
-        self.pid = self.adopted_pid
-        self.child_fd = self.adopted_fd
-        os.set_blocking(self.child_fd, False)
-        # mark_terminal_ready() closes this; there is no child waiting on it
-        r, w = os.pipe()
-        os.close(r)
-        self.terminal_ready_fd = w
-        self.final_env = dict(self.env)
-        return self.pid

@@ -1021,15 +1021,12 @@ window_focus_callback(GLFWwindow *w, int focused) {
 
 #define TAB_DRAG_MIME_NUMBER 400
 #define WINDOW_DRAG_MIME_NUMBER 401
-#define FOREIGN_TAB_DRAG_MIME_NUMBER 402
 
 static int
 is_droppable_mime(const char *mime) {
     static char tab_mime[64] = {0};
     if (!tab_mime[0]) snprintf(tab_mime, sizeof(tab_mime), "application/net.kovidgoyal.kitty-tab-%d", getpid());
     if (strcmp(mime, tab_mime) == 0) return TAB_DRAG_MIME_NUMBER;
-    // kitty-tj: a tab dragged out of another kitty, moved here with its programs (kitty/adopt.py)
-    if (strncmp(mime, "application/net.kovidgoyal.kitty-tab-", sizeof("application/net.kovidgoyal.kitty-tab-") - 1) == 0) return FOREIGN_TAB_DRAG_MIME_NUMBER;
     static char window_mime[64] = {0};
     if (!window_mime[0]) snprintf(window_mime, sizeof(window_mime), "application/net.kovidgoyal.kitty-window-%d", getpid());
     if (strcmp(mime, window_mime) == 0) return WINDOW_DRAG_MIME_NUMBER;
@@ -4142,31 +4139,7 @@ start_drag_with_data(PyObject *self UNUSED, PyObject *args, PyObject *kw) {
 
 // Boilerplate {{{
 
-
-// kitty-tj: accept drags of tabs from other kittys (kitty/adopt.py). macOS delivers a drag to a view only for the
-// pasteboard types the view registered, and a tab drag's type names the pid of the kitty it comes from, so kitty-tj
-// registers the types of the kittys it could take a tab from as it finds them.
-static PyObject*
-register_drop_mimes(PyObject *self UNUSED, PyObject *args) {
-    unsigned long long os_window_id; PyObject *seq;
-    if (!PyArg_ParseTuple(args, "KO!", &os_window_id, &PyTuple_Type, &seq)) return NULL;
-    OSWindow *w = os_window_for_id(os_window_id);
-    if (!w || !w->handle) Py_RETURN_FALSE;
-    size_t n = PyTuple_GET_SIZE(seq);
-    if (!n) Py_RETURN_TRUE;
-    const char **mimes = calloc(n, sizeof(char*));
-    if (!mimes) return PyErr_NoMemory();
-    for (size_t i = 0; i < n; i++) {
-        mimes[i] = PyUnicode_AsUTF8(PyTuple_GET_ITEM(seq, i));
-        if (!mimes[i]) { free(mimes); return NULL; }
-    }
-    register_mimes_for_drop(w, mimes, n);
-    free(mimes);
-    Py_RETURN_TRUE;
-}
-
 static PyMethodDef module_methods[] = {
-    METHODB(register_drop_mimes, METH_VARARGS),
     METHODB(set_custom_cursor, METH_VARARGS),
     METHODB(is_css_pointer_name_valid, METH_O),
     {"toggle_os_window_visibility", (PyCFunction)(void (*)(void))(toggle_os_window_visibility), METH_VARARGS | METH_KEYWORDS, NULL},
