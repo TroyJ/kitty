@@ -3600,6 +3600,28 @@ not supported.
 )
 
 opt(
+    'macos_launch_environment',
+    '*',
+    long_text="""
+The environment variables kitty keeps when it is started as an application on
+macOS (from the Dock, Finder or with the :code:`open` command), as a space
+separated list of glob patterns matched against their names. The :code:`open`
+command passes on the environment of the program that ran it, which every window
+in kitty then inherits. The default keeps everything. To drop what was passed on,
+list only what is wanted, for example::
+
+    macos_launch_environment SSH_AUTH_SOCK __CF* XPC_*
+
+:code:`HOME`, :code:`USER`, :code:`LOGNAME`, :code:`SHELL`, :code:`TMPDIR` and
+the variables that configure kitty itself are always kept, and :code:`PATH`, when
+not kept, is set to the system default. Your login shell sets up its own variables
+as usual. Variables set with :opt:`env` are not affected. Has no effect when kitty
+is run from a command line. Changing this option by reloading the config is not
+supported.
+""",
+)
+
+opt(
     'macos_hide_from_tasks',
     'no',
     option_type='to_bool',

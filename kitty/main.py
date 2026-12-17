@@ -655,6 +655,10 @@ def kitty_main(called_from_panel: bool = False) -> None:
     opts = create_opts(cli_opts, accumulate_bad_lines=bad_lines)
     if is_quick_access_terminal_app:
         opts.macos_hide_from_tasks = True
+    if is_macos and launched_by_launch_services:
+        from .launch_environment import restrict_launch_environment
+
+        restrict_launch_environment(opts.macos_launch_environment)
     setup_environment(opts, cli_opts)
 
     # set_locale on macOS uses cocoa APIs when LANG is not set, so we have to
