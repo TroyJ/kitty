@@ -1128,6 +1128,9 @@ class Parser:
     def macos_hide_from_tasks(self, val: str, ans: dict[str, typing.Any]) -> None:
         ans['macos_hide_from_tasks'] = to_bool(val)
 
+    def macos_launch_environment(self, val: str, ans: dict[str, typing.Any]) -> None:
+        ans['macos_launch_environment'] = str(val)
+
     def macos_menubar_title_max_length(self, val: str, ans: dict[str, typing.Any]) -> None:
         ans['macos_menubar_title_max_length'] = positive_int(val)
 

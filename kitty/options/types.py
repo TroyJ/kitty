@@ -397,6 +397,7 @@ option_names = (
     'macos_dock_badge_on_bell',
     'macos_fullscreen_ignore_safe_area_insets',
     'macos_hide_from_tasks',
+    'macos_launch_environment',
     'macos_menubar_title_max_length',
     'macos_ns_window_layer',
     'macos_option_as_alt',
@@ -625,6 +626,7 @@ class Options:
     macos_dock_badge_on_bell: bool = True
     macos_fullscreen_ignore_safe_area_insets: bool = False
     macos_hide_from_tasks: bool = False
+    macos_launch_environment: str = '*'
     macos_menubar_title_max_length: int = 0
     macos_ns_window_layer: str = 'unset'
     macos_option_as_alt: int = 0
