@@ -4,7 +4,7 @@
 from kitty.launch_environment import LAUNCHD_PATH, restrict_launch_environment
 from kitty.options.types import defaults
 
-from . import BaseTest
+from .base import BaseTest
 
 
 class TestLaunchEnvironment(BaseTest):
